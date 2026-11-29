@@ -30,8 +30,11 @@ test('Certus landing uses the approved palette and renders on desktop and mobile
   assert.equal(await offline.count(),1,'offline message should be placed with product capabilities');
   const offlineWidth=await offline.evaluate(e=>e.getBoundingClientRect().width),sectionWidth=await page.locator('#solucoes .section-grid').evaluate(e=>e.getBoundingClientRect().width);
   assert.ok(offlineWidth>=sectionWidth*.9,`offline note should use the full feature section width (${offlineWidth}/${sectionWidth})`);
-  assert.match((await offline.innerText()).replace(/\s+/g,' '),/funciona off-line em todo o sistema/i);
-  assert.match((await offline.innerText()).replace(/\s+/g,' '),/sincronização prevista para cada fluxo e perfil/i);
+  const offlineCopy=(await offline.innerText()).replace(/\s+/g,' ');
+  assert.match(offlineCopy,/terminal previamente preparado/i);
+  assert.match(offlineCopy,/horário capturado offline não é confirmado como horário oficial/i);
+  assert.match(offlineCopy,/Gestão e demais áreas precisam de internet/i);
+  assert.doesNotMatch(offlineCopy,/funciona off-line em todo o sistema|sincronização prevista para cada fluxo e perfil/i);
   const pricing=(await page.locator('#planos').innerText()).replace(/\s+/g,' ');
   assert.match(pricing,/R\$ 99,00\s*\/mês/i,'updated starting price belongs in the plans section');
   assert.doesNotMatch(pricing,/R\$ 59,90/i,'the outdated starting price must not remain in the plans section');
@@ -120,6 +123,9 @@ test('Certus landing uses the approved palette and renders on desktop and mobile
   await page.locator('#tour-dialog-close').click();
   assert.deepEqual(errors,[]);
   assert.ok(await page.getByRole('link',{name:/Solicitar demonstração/}).count()>=1);
+  const legalLinks=page.locator('.footer-links a[href^="documentos/"]');
+  assert.equal(await legalLinks.count(),7,'footer links to seven CERTUS-specific draft legal notices');
+  for(let i=0;i<await legalLinks.count();i++){const href=await legalLinks.nth(i).getAttribute('href');const response=await page.request.get(new URL(href,`http://127.0.0.1:${server.address().port}/`).href);assert.equal(response.status(),200,`legal draft ${href} should load`);const html=await response.text();assert.match(html,/MINUTA — NÃO APROVADA, NÃO VIGENTE/);assert.match(html,/29\/11\/2026/);assert.match(html,/CERTUS by VagasIO/);assert.doesNotMatch(html,/<form\b/i,'draft pages must not offer inactive submission forms')}
   const reducedPage=await browser.newPage({viewport:{width:390,height:844}});
   await reducedPage.emulateMedia({reducedMotion:'reduce'});
   await reducedPage.goto(`http://127.0.0.1:${server.address().port}/`,{waitUntil:'networkidle'});
